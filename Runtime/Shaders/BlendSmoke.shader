@@ -11,6 +11,7 @@ Shader "Blend Property/Smoke"
         _Absorption ("Thickness", Range(0, 100)) = 20
         _Shadow ("Self Shadow", Range(0, 1)) = 0.8
         _Ambient ("Ambient", Range(0, 1)) = 0.35
+        [Toggle] _LightVolumes ("VRC Light Volumes (scaled by Ambient)", Float) = 1
         [IntRange] _Steps ("Steps", Range(8, 128)) = 48
         [HDR] _FireColor ("Heat Glow", Color) = (0, 0, 0, 1)
         [HDR] _FlameColor ("Flame Color", Color) = (6, 2.2, 0.5, 1)
@@ -31,6 +32,7 @@ Shader "Blend Property/Smoke"
             #pragma fragment frag
             #pragma target 3.5
             #include "UnityCG.cginc"
+            #include "BlendLightVolumes.cginc"
 
             sampler3D _Density;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
@@ -91,6 +93,9 @@ Shader "Blend Property/Smoke"
                 float dt = (t.y - t.x) / steps;
                 // per-pixel jitter hides the slicing
                 float jitter = frac(52.9829189 * frac(dot(i.pos.xy, float2(0.06711056, 0.00583715))));
+                // ambient once per pixel, at the middle of the ray through the box (the volumes are too costly per step)
+                float3 ambient = _Ambient;
+                [branch] if (BlendUseLightVolumes()) ambient *= LightVolumeSH_L0(mul(unity_ObjectToWorld, float4(camObj + rd * (0.5 * (t.x + t.y)), 1)).xyz);
                 float k = _Absorption * worldPerObj; // absorption per object-space unit
                 float trans = 1;
                 float3 col = 0;
@@ -107,7 +112,7 @@ Shader "Blend Property/Smoke"
                     [unroll] for (int l = 1; l <= 4; l++) shadow += Sample(p + lightObj * (0.06 * l)).r;
                     float lit = exp(-shadow * 0.06 * k * _Shadow);
                     float a = 1 - exp(-d.r * k * dt);
-                    float3 c = _Color.rgb * (_Ambient + lit * _LightColor0.rgb) + _FireColor.rgb * saturate(d.g);
+                    float3 c = _Color.rgb * (ambient + lit * _LightColor0.rgb) + _FireColor.rgb * saturate(d.g);
                     col += trans * a * c;
                     trans *= 1 - a;
                     if (trans < 0.01) break;

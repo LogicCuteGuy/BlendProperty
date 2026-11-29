@@ -8,6 +8,7 @@ Shader "Blend Property/Ocean"
 {
     Properties
     {
+        [Toggle] _LightVolumes ("VRC Light Volumes", Float) = 1
         _Color ("Water Color", Color) = (0.02, 0.09, 0.14, 1)
         _Glossiness ("Smoothness", Range(0, 1)) = 0.92
         [Header(Ocean)]
@@ -34,8 +35,10 @@ Shader "Blend Property/Ocean"
         LOD 200
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows vertex:vert addshadow
+        #pragma surface surf StandardLV fullforwardshadows vertex:vert addshadow
         #pragma target 3.5
+        #include "UnityPBSLighting.cginc"
+        #include "BlendLightVolumes.cginc"
 
         fixed4 _Color, _FoamColor;
         half _Glossiness;

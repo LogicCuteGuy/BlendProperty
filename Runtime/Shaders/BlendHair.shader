@@ -5,6 +5,7 @@ Shader "Blend Property/Hair"
 {
     Properties
     {
+        [Toggle] _LightVolumes ("VRC Light Volumes", Float) = 1
         _RootColor ("Root Color", Color) = (0.25, 0.15, 0.08, 1)
         _TipColor ("Tip Color", Color) = (0.6, 0.4, 0.2, 1)
         _SpecColor ("Highlight", Color) = (0.5, 0.45, 0.4, 1)
@@ -29,6 +30,7 @@ Shader "Blend Property/Hair"
             #pragma fragment frag
             #pragma target 3.5
             #include "UnityCG.cginc"
+            #include "BlendLightVolumes.cginc"
 
             sampler2D _State;
             float4 _StateSize, _RootColor, _TipColor, _SpecColor, _LightColor0;
@@ -89,7 +91,9 @@ Shader "Blend Property/Hair"
                 float diffuse = sqrt(saturate(1 - tl * tl)) * 0.75 + 0.25;
                 float spec = pow(sqrt(saturate(1 - th * th)), _Shininess) * saturate(dot(L, V) * 0.5 + 0.75);
                 float3 albedo = lerp(_RootColor.rgb, _TipColor.rgb, i.t.x) * (0.85 + 0.3 * i.t.y); // a little variation per strand
-                float3 ambient = ShadeSH9(float4(normalize(V - T * dot(V, T)), 1));
+                float3 an = normalize(V - T * dot(V, T));
+                float3 ambient = ShadeSH9(float4(an, 1));
+                [branch] if (BlendUseLightVolumes()) ambient = BlendLightVolume(i.world, an);
                 float3 col = albedo * (ambient + diffuse * _LightColor0.rgb) + spec * _SpecColor.rgb * _LightColor0.rgb;
                 return float4(col * lerp(0.6, 1, i.t.x), 1); // roots a bit darker (self-shadowing)
             }

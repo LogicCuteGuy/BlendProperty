@@ -12,6 +12,7 @@ Shader "Blend Property/Liquid"
         _Absorption ("Murkiness", Range(0, 50)) = 6
         _Smoothness ("Smoothness", Range(0, 1)) = 0.95
         _Ambient ("Ambient", Range(0, 1)) = 0.4
+        [Toggle] _LightVolumes ("VRC Light Volumes (scaled by Ambient)", Float) = 1
         [IntRange] _Steps ("Steps", Range(16, 160)) = 64
     }
     SubShader
@@ -28,6 +29,7 @@ Shader "Blend Property/Liquid"
             #pragma fragment frag
             #pragma target 3.5
             #include "UnityCG.cginc"
+            #include "BlendLightVolumes.cginc"
 
             sampler3D _Density;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
@@ -129,7 +131,9 @@ Shader "Blend Property/Liquid"
 
                 float3 lightDir = normalize(_WorldSpaceLightPos0.xyz);
                 float diffuse = saturate(dot(n, lightDir)) * 0.5 + 0.5;
-                float3 tint = _Color.rgb * (_Ambient + diffuse * _LightColor0.rgb);
+                float3 ambient = _Ambient;
+                [branch] if (BlendUseLightVolumes()) ambient *= BlendLightVolume(mul(unity_ObjectToWorld, float4(p, 1)).xyz, n);
+                float3 tint = _Color.rgb * (ambient + diffuse * _LightColor0.rgb);
                 float fresnel = 0.02 + 0.98 * pow(1 - saturate(dot(n, v)), 5);
                 float3 refl = reflect(-v, n);
                 float3 env = DecodeHDR(UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, refl, (1 - _Smoothness) * 6), unity_SpecCube0_HDR);

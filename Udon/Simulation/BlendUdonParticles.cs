@@ -332,7 +332,8 @@ namespace BlendProperty.Udon
             sim.SetFloat(idBrownian, brownian);
             sim.SetFloat(idMaxSpeed, maxSpeed);
             sim.SetVector(idNoise, new Vector4(noiseStrength, noiseFrequency, noiseScrollSpeed, 0f));
-            sim.SetFloat(idShape, (float)(int)shape);
+            int shapeI = (int)shape; // Udon: enum straight to float skips the conversion, go via an int local
+            sim.SetFloat(idShape, shapeI);
             sim.SetFloat(idShapeRadius, shapeRadius);
             sim.SetFloat(idThickness, radiusThickness);
             sim.SetFloat(idConeAngle, coneAngle * Mathf.Deg2Rad);
@@ -401,7 +402,8 @@ namespace BlendProperty.Udon
             draw.SetFloat(idSize, size);
             draw.SetFloat(idSizeRandom, sizeRandom);
             draw.SetFloat(idLifetime, lifetime);
-            draw.SetFloat(idRenderMode, (float)(int)renderMode);
+            int modeI = (int)renderMode; // Udon: enum straight to float skips the conversion
+            draw.SetFloat(idRenderMode, modeI);
             draw.SetVector(idStretch, new Vector4(lengthScale, speedScale, 0f, 0f));
             draw.SetVector(idRotation, new Vector4(startRotation, startRotationRandom, rotationSpeed, rotationSpeedRandom) * Mathf.Deg2Rad);
             draw.SetVector(idSheet, new Vector4(tilesX, tilesY, sheetCycles, randomStartFrame ? 1f : 0f));

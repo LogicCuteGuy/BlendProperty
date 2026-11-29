@@ -41,7 +41,7 @@ namespace BlendProperty.Udon.Editor
         string Baked() => string.Join("|", targets.Cast<BlendUdonParticles>().Select(t =>
             $"{t.number} {t.emitFrom} {t.renderAs} {(t.instanceMesh ? t.instanceMesh.GetInstanceID() : 0)} {t.shape == BlendUdonParticleShape.Mesh}"));
 
-        static void Bake(BlendUdonParticles t)
+        internal static void Bake(BlendUdonParticles t)
         {
             t.GetType().GetMethod("Bake", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(t, null);
             UdonSharpEditorUtility.CopyProxyToUdon(t);

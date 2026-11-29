@@ -7,6 +7,7 @@ Shader "Blend Property/Explode"
 {
     Properties
     {
+        [Toggle] _LightVolumes ("VRC Light Volumes", Float) = 1
         _Color ("Color", Color) = (1, 1, 1, 1)
         _MainTex ("Albedo", 2D) = "white" {}
         _Glossiness ("Smoothness", Range(0, 1)) = 0.5
@@ -30,8 +31,10 @@ Shader "Blend Property/Explode"
         Cull Off
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows vertex:vert addshadow
+        #pragma surface surf StandardLV fullforwardshadows vertex:vert addshadow
         #pragma target 3.5
+        #include "UnityPBSLighting.cginc"
+        #include "BlendLightVolumes.cginc"
 
         #include "BlendExplode.cginc"
 

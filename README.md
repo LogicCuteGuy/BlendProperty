@@ -127,6 +127,8 @@ Which features work with your own material (lilToon, Poiyomi, Standard, ...):
 - **Your shader, with one include:** Wave, Ocean and Render As Object particles. Add `#include "Packages/com.logiccuteguy.blendproperty/Runtime/Shaders/BlendWave.cginc"` (or `BlendOcean.cginc`, `BlendParticleInstance.cginc`), its properties and one call in the vertex function: `BlendWave(v.vertex, v.normal);`, `BlendOcean(v.vertex, v.normal);` or `BlendParticleInstance(v.vertex, v.normal, v.texcoord1);`. Steps and property lists are at the top of each file. Ocean foam needs one more call in the fragment (`BlendOceanPixel`). Particles bake keeps your material on the particle renderer when its shader has the include.
 - **Blend shaders only:** Hair, Particles (billboards), Smoke, Liquid. They build their own geometry (strands, camera-facing quads, raymarched volumes) from GPU simulation textures, so another shader can't draw them.
 
+**VRC Light Volumes (optional):** the lit Blend shaders (Wave, Ocean, Explode, Particle Instance, Hair, Smoke, Liquid) take their ambient light from [VRC Light Volumes](https://github.com/REDSIM/VRCLightVolumes) when the world has them, and light as before when it doesn't. You don't need the package: its include is bundled (`Runtime/Shaders/LightVolumes/`, MIT). Turn it off per material with **VRC Light Volumes**. Smoke and Liquid multiply the volume light by **Ambient**; lightmapped objects keep their lightmap.
+
 **The catch:** a locked Poiyomi or a lilToon material can't take the include without editing the shader; Built-in render pipeline only (VRChat's). URP / HDRP projects can still use the modifiers and CPU deformers.
 
 ## Icons and gizmos
@@ -144,4 +146,4 @@ Which features work with your own material (lilToon, Poiyomi, Standard, ...):
 Write one file: `class MyModifier : BlendModifier { public override void Apply(MeshData mesh) { … } }`
 
 ## License
-[MIT](LICENSE) © 2026 LogicCuteGuy
+[MIT](LICENSE) © 2026 LogicCuteGuy. Bundled `Runtime/Shaders/LightVolumes/LightVolumes.cginc`: [MIT](Runtime/Shaders/LightVolumes/LICENSE.md) © 2025 RED_SIM.

@@ -52,7 +52,8 @@ namespace BlendProperty.Udon
         {
             Vector3 c = transform.position, u = transform.up;
             float extra = type == BlendUdonForceType.Turbulence ? size : (type == BlendUdonForceType.Drag ? quadratic : damping);
-            packA = new Vector4(c.x, c.y, c.z, (int)type);
+            int t = (int)type; // Udon: enum straight to float skips the conversion, go via an int local
+            packA = new Vector4(c.x, c.y, c.z, t);
             packB = new Vector4(u.x, u.y, u.z, strength);
             packC = new Vector4(power, maxDistance, 1f, extra);
         }
