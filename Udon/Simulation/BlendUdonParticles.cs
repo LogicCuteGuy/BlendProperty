@@ -27,6 +27,7 @@ namespace BlendProperty.Udon
     /// </summary>
     [Icon("Packages/com.logiccuteguy.blendproperty/Editor/Icons/Physics/Particles.png")]
     [AddComponentMenu("Blend Property/Physics/Simulation/Particle System")]
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)] // local only: no synced variables or network events
     public class BlendUdonParticles : UdonSharpBehaviour
     {
         [Header("Main")]
@@ -52,6 +53,9 @@ namespace BlendProperty.Udon
         [Tooltip("Start Color: each particle gets a random colour between this and Start Color 2 (times the material's colour).")]
         public Color startColor = Color.white;
         public Color startColor2 = Color.white;
+        [Tooltip("On: each particle starts with a random colour from this gradient instead (Unity Random Color). Off: between Start Color and Start Color 2.")]
+        public bool useStartColorGradient;
+        public Gradient startColorGradient = new Gradient();
         [Tooltip("Start Rotation of the quads, degrees.")]
         public float startRotation;
         [Min(0f), Tooltip("Each particle starts turned by up to ± this many more degrees.")]
@@ -166,7 +170,7 @@ namespace BlendProperty.Udon
         // each collider's Blend Udon Collision (bounce, friction, kill), looked up again when a list changes
         SphereCollider[] surfSpheresOf; CapsuleCollider[] surfCapsulesOf; BoxCollider[] surfBoxesOf;
         BlendUdonCollision[] sphereCol, capsuleCol, boxCol;
-        Vector4[] spheres, capA, capB, boxC, boxX, boxY, boxZ, fieldA, fieldB, fieldC, colorKeys, sizeKeys, sphereSurf, capSurf, boxSurf;
+        Vector4[] spheres, capA, capB, boxC, boxX, boxY, boxZ, fieldA, fieldB, fieldC, colorKeys, sizeKeys, startKeys, sphereSurf, capSurf, boxSurf;
         float simTime, playTime, accum;
         int frame, head, pending;
         bool reset;
@@ -175,7 +179,7 @@ namespace BlendProperty.Udon
             idReset, idFrame, idHead, idEmitCount, idEmitDt, idLifetime, idLifeRandom, idNormal, idSpeedRandom, idRandom,
             idKeep, idBrownian, idMaxSpeed, idNoise, idShape, idShapeRadius, idThickness, idConeAngle, idBoxSize,
             idRadius, idSphereSurf, idCapSurf, idBoxSurf, idSize, idSizeRandom,
-            idRenderMode, idStretch, idRotation, idSheet, idStartColor, idStartColor2, idUseColorGrad, idColorGrad,
+            idRenderMode, idStretch, idRotation, idSheet, idStartColor, idStartColor2, idUseColorGrad, idColorGrad, idUseStartGrad, idStartGrad,
             idUseSizeCurve, idSizeCurve,
             idSpheres, idSphereCount, idCapA, idCapB, idCapsuleCount, idBoxC, idBoxX, idBoxY, idBoxZ, idBoxCount,
             idFieldA, idFieldB, idFieldC, idFieldCount;
@@ -200,7 +204,7 @@ namespace BlendProperty.Udon
             spheres = new Vector4[8]; capA = new Vector4[8]; capB = new Vector4[8];
             boxC = new Vector4[8]; boxX = new Vector4[8]; boxY = new Vector4[8]; boxZ = new Vector4[8];
             fieldA = new Vector4[4]; fieldB = new Vector4[4]; fieldC = new Vector4[4];
-            colorKeys = new Vector4[8]; sizeKeys = new Vector4[8];
+            colorKeys = new Vector4[8]; sizeKeys = new Vector4[8]; startKeys = new Vector4[8];
             sphereSurf = new Vector4[8]; capSurf = new Vector4[8]; boxSurf = new Vector4[8];
             idObjectToSim = VRCShader.PropertyToID("_ObjectToSim");
             idSimToWorld = VRCShader.PropertyToID("_SimToWorld");
@@ -243,6 +247,8 @@ namespace BlendProperty.Udon
             idStartColor = VRCShader.PropertyToID("_StartColor");
             idStartColor2 = VRCShader.PropertyToID("_StartColor2");
             idUseColorGrad = VRCShader.PropertyToID("_UseColorGrad");
+            idUseStartGrad = VRCShader.PropertyToID("_UseStartGrad");
+            idStartGrad = VRCShader.PropertyToID("_StartGrad");
             idColorGrad = VRCShader.PropertyToID("_ColorGrad");
             idUseSizeCurve = VRCShader.PropertyToID("_UseSizeCurve");
             idSizeCurve = VRCShader.PropertyToID("_SizeCurve");
@@ -396,6 +402,8 @@ namespace BlendProperty.Udon
                 float t = k / 7f;
                 Color c = colorOverLifetime != null ? colorOverLifetime.Evaluate(t).linear : Color.white;
                 colorKeys[k] = new Vector4(c.r, c.g, c.b, c.a);
+                Color s = startColorGradient != null ? startColorGradient.Evaluate(t).linear : Color.white;
+                startKeys[k] = new Vector4(s.r, s.g, s.b, s.a);
                 sizeKeys[k] = new Vector4(sizeOverLifetime != null ? sizeOverLifetime.Evaluate(t) : 1f, 0f, 0f, 0f);
             }
             draw.SetMatrix(idSimToWorld, simToWorld);
@@ -411,6 +419,8 @@ namespace BlendProperty.Udon
             draw.SetColor(idStartColor2, startColor2);
             draw.SetFloat(idUseColorGrad, useColorOverLifetime ? 1f : 0f);
             draw.SetVectorArray(idColorGrad, colorKeys);
+            draw.SetFloat(idUseStartGrad, useStartColorGradient ? 1f : 0f);
+            draw.SetVectorArray(idStartGrad, startKeys);
             draw.SetFloat(idUseSizeCurve, useSizeOverLifetime ? 1f : 0f);
             draw.SetVectorArray(idSizeCurve, sizeKeys);
         }
@@ -543,14 +553,14 @@ namespace BlendProperty.Udon
             // triangles. The other shapes don't need a mesh (the points stay at the centre).
             var mf = GetComponent<MeshFilter>();
             var src = mf != null ? mf.sharedMesh : null;
-            string meshProblem = src == null ? "No mesh (add a MeshFilter, or pick another Shape)." :
-                !src.isReadable ? "Enable Read/Write on the mesh import settings." : null;
+            // The Editor reads any mesh, Read/Write or not; only the birth texture baked here goes into the build
+            string meshProblem = src == null ? "No mesh (add a MeshFilter, or pick another Shape)." : null;
             Vector3[] verts = meshProblem == null ? src.vertices : new Vector3[0];
             int[] tris = meshProblem == null ? src.triangles : new int[0];
+            var norms = meshProblem == null ? src.normals : null;
             if (meshProblem == null && (verts.Length == 0 || (emitFrom == BlendUdonEmitFrom.Faces && tris.Length == 0)))
                 meshProblem = "The mesh has nothing to emit from.";
             if (meshProblem != null && shape == BlendUdonParticleShape.Mesh) { Debug.LogError("[BlendUdonParticles] " + meshProblem, this); return; }
-            var norms = meshProblem == null ? src.normals : null;
             if (norms != null && norms.Length != verts.Length) norms = null;
 
             const int S = 4096;
@@ -616,8 +626,8 @@ namespace BlendProperty.Udon
             };
 
             bool asObject = renderAs == BlendUdonRenderAs.Object;
-            if (asObject && (instanceMesh == null || !instanceMesh.isReadable || (long)instanceMesh.vertexCount * N > 4000000))
-            { Debug.LogError("[BlendUdonParticles] Render As Object needs a Read/Write Instance Mesh with Number × vertices under 4 million.", this); return; }
+            if (asObject && (instanceMesh == null || (long)instanceMesh.vertexCount * N > 4000000))
+            { Debug.LogError("[BlendUdonParticles] Render As Object needs an Instance Mesh with Number × vertices under 4 million.", this); return; }
             // one camera-facing quad per particle; the vertex shader places it, so the vertices only carry indices
             var quadV = new Vector3[N * 4];
             var quadUV = new Vector2[N * 4];

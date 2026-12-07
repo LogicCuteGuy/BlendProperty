@@ -88,6 +88,9 @@ namespace BlendProperty.Udon.Editor
             Range(main.startSpeed, out p.normal, out p.speedRandom);
             Range(main.startSize, out p.size, out p.sizeRandom);
             StartColors(main.startColor, out p.startColor, out p.startColor2);
+            // Random Color picks any point of the gradient: keep all of it, not only its two ends
+            p.useStartColorGradient = main.startColor.mode == ParticleSystemGradientMode.RandomColor && main.startColor.gradient != null;
+            if (p.useStartColorGradient) p.startColorGradient = main.startColor.gradient;
             Spread(main.startRotation, out p.startRotation, out p.startRotationRandom);
             p.simulationSpace = main.simulationSpace == ParticleSystemSimulationSpace.Local ? BlendUdonSimulationSpace.Local : BlendUdonSimulationSpace.World;
             p.gravity = Physics.gravity * main.gravityModifier.Evaluate(0f, 1f);

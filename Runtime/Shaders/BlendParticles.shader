@@ -26,6 +26,7 @@ Shader "Blend Property/Particles"
         [HideInInspector] _StartColor ("Start Color", Color) = (1, 1, 1, 1)
         [HideInInspector] _StartColor2 ("Start Color 2", Color) = (1, 1, 1, 1)
         [HideInInspector] _UseColorGrad ("Use Color over Lifetime", Float) = 0
+        [HideInInspector] _UseStartGrad ("Use Start Color Gradient", Float) = 0
     }
     SubShader
     {
@@ -44,8 +45,9 @@ Shader "Blend Property/Particles"
 
             sampler2D _MainTex;
             float4 _MainTex_ST, _Color, _EndColor, _StartColor, _StartColor2, _Stretch, _Rotation, _Sheet;
-            float _Round, _Softness, _Additive, _Lifetime, _RenderMode, _UseColorGrad;
+            float _Round, _Softness, _Additive, _Lifetime, _RenderMode, _UseColorGrad, _UseStartGrad;
             float4 _ColorGrad[8]; // Color over Lifetime at life 0, 1/7 .. 1 (linear)
+            float4 _StartGrad[8]; // Start Color gradient at 0, 1/7 .. 1 (linear), sampled at a random point per particle
 
             struct appdata
             {
@@ -107,7 +109,8 @@ Shader "Blend Property/Particles"
                 o.uv = float4(TRANSFORM_TEX((v.uv + cell) / tiles, _MainTex), v.uv);
 
                 float4 overLife = _UseColorGrad > 0.5 ? _Color * BlendParticleCurve(_ColorGrad, life) : lerp(_Color, _EndColor, life);
-                o.color = overLife * lerp(_StartColor, _StartColor2, BlendParticleRand(seed + 3));
+                float pick = BlendParticleRand(seed + 3);
+                o.color = overLife * (_UseStartGrad > 0.5 ? BlendParticleCurve(_StartGrad, pick) : lerp(_StartColor, _StartColor2, pick));
                 return o;
             }
 

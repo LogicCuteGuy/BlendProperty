@@ -22,8 +22,38 @@ namespace BlendProperty.Udon.Editor
     [CustomEditor(typeof(BlendUdonParticles)), CanEditMultipleObjects]
     class BlendUdonParticlesEditor : BlendUdonEditor
     {
-        static BlendUdonParticles previewing;
+        // like Unity's Particle System: what is selected (and the particles under it) plays in the Scene view
+        static readonly System.Collections.Generic.List<BlendUdonParticles> previewing = new System.Collections.Generic.List<BlendUdonParticles>();
+        static bool stoppedByUser; // Stop Preview holds until the selection changes
         static double last;
+
+        [InitializeOnLoadMethod]
+        static void Hook()
+        {
+            Selection.selectionChanged -= OnSelection;
+            Selection.selectionChanged += OnSelection;
+            EditorApplication.delayCall += OnSelection; // after a domain reload, keep playing what's selected
+        }
+
+        static void OnSelection()
+        {
+            stoppedByUser = false;
+            AutoPreview();
+        }
+
+        static System.Collections.Generic.List<BlendUdonParticles> Selected() =>
+            Selection.gameObjects.Where(g => !EditorUtility.IsPersistent(g))
+                .SelectMany(g => g.GetComponentsInChildren<BlendUdonParticles>()).Distinct().ToList();
+
+        static void AutoPreview()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            // only baked systems: selecting must never write assets
+            var want = stoppedByUser ? new System.Collections.Generic.List<BlendUdonParticles>()
+                : Selected().Where(p => p.state && p.particleRenderer).ToList();
+            foreach (var p in previewing.Where(p => !want.Contains(p)).ToArray()) Stop(p);
+            foreach (var p in want.Where(p => !previewing.Contains(p))) Start(p);
+        }
 
         public override void OnInspectorGUI()
         {
@@ -33,8 +63,12 @@ namespace BlendProperty.Udon.Editor
             base.OnInspectorGUI();
             if (Application.isPlaying || Baked() == before) return;
             foreach (BlendUdonParticles t in targets)
+            {
+                bool was = previewing.Contains(t);
+                if (was) Stop(t);
                 if (t.renderAs == BlendUdonRenderAs.Halo || t.instanceMesh) Bake(t);
-            if (previewing && targets.Contains(previewing)) StartPreview(previewing);
+                if (was) Start(t);
+            }
         }
 
         // the settings that need a bake
@@ -51,12 +85,13 @@ namespace BlendProperty.Udon.Editor
 
         static void PreviewBar(BlendUdonParticles p)
         {
-            bool on = previewing == p;
+            bool on = previewing.Contains(p);
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button(on ? "■  Stop Preview" : "▶  Preview", GUILayout.Height(24f)))
                 {
-                    if (on) StopPreview(); else StartPreview(p);
+                    if (on) { stoppedByUser = true; AutoPreview(); }
+                    else { stoppedByUser = false; StartPreview(p); }
                     GUIUtility.ExitGUI();
                 }
                 using (new EditorGUI.DisabledScope(!on))
@@ -69,43 +104,49 @@ namespace BlendProperty.Udon.Editor
                 EditorGUILayout.HelpBox("Not baked yet: Preview or ⋮ → Bake Particles makes the particle renderer.", MessageType.Info);
         }
 
+        // Preview button and new systems: bakes first if needed
         static void StartPreview(BlendUdonParticles p)
         {
-            StopPreview();
             if (!p.state || !p.particleRenderer) Bake(p);
+            if (!previewing.Contains(p)) Start(p);
+        }
+
+        static void Start(BlendUdonParticles p)
+        {
             if (!p.state || !p.particleRenderer) return;
             p.Init(p.particleRenderer.sharedMaterial);
-            previewing = p;
-            last = EditorApplication.timeSinceStartup;
-            EditorApplication.update += Tick;
+            if (previewing.Count == 0)
+            {
+                last = EditorApplication.timeSinceStartup;
+                EditorApplication.update += Tick;
+            }
+            previewing.Add(p);
         }
 
         static void Tick()
         {
-            if (!previewing || !previewing.state || !previewing.isActiveAndEnabled || EditorApplication.isPlayingOrWillChangePlaymode
-                || !Selection.gameObjects.Contains(previewing.gameObject))
-            {
-                StopPreview();
-                return;
-            }
+            if (EditorApplication.isPlayingOrWillChangePlaymode) { foreach (var p in previewing.ToArray()) Stop(p); return; }
+            foreach (var p in previewing.ToArray())
+                if (!p || !p.state || !p.isActiveAndEnabled) Stop(p);
             double now = EditorApplication.timeSinceStartup;
-            previewing.Step((float)(now - last));
+            float dt = (float)(now - last);
             last = now;
+            foreach (var p in previewing) p.Step(dt);
             EditorApplication.QueuePlayerLoopUpdate(); // runs the Custom Render Texture update while the editor is idle
             SceneView.RepaintAll();
         }
 
-        static void StopPreview()
+        static void Stop(BlendUdonParticles p)
         {
-            EditorApplication.update -= Tick;
-            if (previewing && previewing.state && previewing.particleRenderer)
+            previewing.Remove(p);
+            if (previewing.Count == 0) EditorApplication.update -= Tick;
+            if (p && p.state && p.particleRenderer)
             {
-                previewing.ResetSimulation(); // clear what's in the air
-                previewing.Step(0f);
+                p.ResetSimulation(); // clear what's in the air
+                p.Step(0f);
                 EditorApplication.QueuePlayerLoopUpdate();
                 SceneView.RepaintAll();
             }
-            previewing = null;
         }
 
         // ------------------------------------------------------------------ bursts
